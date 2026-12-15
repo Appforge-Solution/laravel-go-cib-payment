@@ -1,0 +1,20 @@
+# CIB Bank PayNow payment gateway for Go and Laravel Go
+
+> github.com/Appforge-Solution/laravel-go-cib-payment provides CIB PayNow Hosted Checkout and MPGS REST v100. Go 1.27+. The core uses only the standard library. The optional `laravelcib` package imports `go.laravel.com v0.3.0`.
+
+## Integration
+- [Quickstart](https://github.com/Appforge-Solution/laravel-go-cib-payment#quickstart)
+- [Client operations](https://github.com/Appforge-Solution/laravel-go-cib-payment/blob/main/payments.go) — `InitiateCheckout`, `cib.VerifyReturn`, `VerifyWebhook`, `RetrieveOrder`, `RetrieveTransaction`, `Capture`, `Refund`, `Void`
+- [HTTP examples](https://github.com/Appforge-Solution/laravel-go-cib-payment/blob/main/testdata/gateway.json)
+- [Merchant configuration](https://github.com/Appforge-Solution/laravel-go-cib-payment#accounts-and-gateway-settings) — select `ForAccount()` or `ForCurrency()`
+- [Verification and reconciliation](https://github.com/Appforge-Solution/laravel-go-cib-payment#reconciliation-and-webhook-delivery) — never fulfill solely from a redirect
+- [Security](https://github.com/Appforge-Solution/laravel-go-cib-payment/blob/main/SECURITY.md)
+- [Integration skill](https://github.com/Appforge-Solution/laravel-go-cib-payment/blob/main/skills/laravel-go-cib-payment/SKILL.md)
+
+## Gateway documentation
+[Initiate Checkout](https://cibpaynow.gateway.mastercard.com/api/documentation/apiDocumentation/rest-json/version/100/operation/Hosted%20Checkout%3A%20Initiate%20Checkout.html) · [Retrieve Order](https://cibpaynow.gateway.mastercard.com/api/documentation/apiDocumentation/rest-json/version/100/operation/Transaction%3A%20%20Retrieve%20Order.html) · [CIB gateway authentication](https://cibpaynow.gateway.mastercard.com/api/documentation/integrationGuidelines/directPayment/sendTransactionRequest.html?locale=en_US)
+
+## Agent Skill & Maintainer
+- Install agent skill: `npx skills add Appforge-Solution/laravel-go-cib-payment`
+- Repository: `https://github.com/Appforge-Solution/laravel-go-cib-payment`
+- Maintained by [AppForge Solution Kft.](https://appforge.hu) — custom enterprise ERP, e-commerce, and production AI engineering in Budapest & the EU.

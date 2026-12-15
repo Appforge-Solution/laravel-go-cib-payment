@@ -1,0 +1,249 @@
+[
+  {
+    "method": "POST",
+    "path": "session",
+    "body": {
+      "apiOperation": "INITIATE_CHECKOUT",
+      "interaction": {
+        "operation": "AUTHORIZE",
+        "merchant": {
+          "name": "Example",
+          "url": "https://example.org"
+        },
+        "returnUrl": "https://example.org/return",
+        "cancelUrl": "https://example.org/cancel",
+        "timeoutUrl": "https://example.org/timeout",
+        "locale": "hu_HU"
+      },
+      "order": {
+        "id": "A/B",
+        "amount": "12.30",
+        "currency": "EUR",
+        "description": "Order",
+        "reference": "r"
+      }
+    },
+    "response": {
+      "session": {
+        "id": "S",
+        "version": "v"
+      },
+      "checkoutMode": "WEBSITE",
+      "successIndicator": "expected",
+      "result": "SUCCESS"
+    },
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "order/A%2FB",
+    "body": null,
+    "response": {
+      "id": "A/B",
+      "amount": 12.3,
+      "status": "PARTIALLY_CAPTURED",
+      "totalAuthorizedAmount": "12.30",
+      "totalCapturedAmount": 10,
+      "totalRefundedAmount": 0,
+      "currency": "EUR",
+      "transaction": [
+        {
+          "transaction": {
+            "id": "t/1",
+            "type": "CAPTURE",
+            "amount": 10,
+            "currency": "EUR"
+          },
+          "result": "SUCCESS"
+        }
+      ]
+    },
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "order/A%2FB/transaction/t%2F1",
+    "body": null,
+    "response": {
+      "result": "SUCCESS",
+      "order": {
+        "id": "A/B",
+        "status": "CAPTURED",
+        "amount": 12.3,
+        "currency": "EUR"
+      },
+      "transaction": {
+        "id": "t/1",
+        "type": "PAYMENT",
+        "amount": "10.00",
+        "currency": "EUR"
+      },
+      "response": {
+        "gatewayCode": "APPROVED"
+      }
+    },
+    "status": 200
+  },
+  {
+    "method": "PUT",
+    "path": "order/A%2FB/transaction/t%2F2",
+    "body": {
+      "apiOperation": "CAPTURE",
+      "transaction": {
+        "amount": "10.00",
+        "currency": "EUR",
+        "reference": "r"
+      }
+    },
+    "response": {
+      "result": "SUCCESS",
+      "order": {
+        "id": "A/B",
+        "status": "CAPTURED",
+        "amount": 12.3,
+        "currency": "EUR"
+      },
+      "transaction": {
+        "id": "t/2",
+        "type": "CAPTURE",
+        "amount": "10.00",
+        "currency": "EUR"
+      },
+      "response": {
+        "gatewayCode": "APPROVED"
+      }
+    },
+    "status": 200
+  },
+  {
+    "method": "PUT",
+    "path": "order/A%2FB/transaction/t%2F3",
+    "body": {
+      "apiOperation": "REFUND",
+      "transaction": {
+        "amount": "10.00",
+        "currency": "EUR",
+        "reference": "r",
+        "targetTransactionId": "t/2"
+      }
+    },
+    "response": {
+      "result": "SUCCESS",
+      "order": {
+        "id": "A/B",
+        "status": "CAPTURED",
+        "amount": 12.3,
+        "currency": "EUR"
+      },
+      "transaction": {
+        "id": "t/3",
+        "type": "REFUND",
+        "amount": "10.00",
+        "currency": "EUR"
+      },
+      "response": {
+        "gatewayCode": "APPROVED"
+      }
+    },
+    "status": 200
+  },
+  {
+    "method": "PUT",
+    "path": "order/A%2FB/transaction/t%2F4",
+    "body": {
+      "apiOperation": "VOID",
+      "transaction": {
+        "targetTransactionId": "t/2"
+      }
+    },
+    "response": {
+      "result": "SUCCESS",
+      "order": {
+        "id": "A/B",
+        "status": "CAPTURED",
+        "amount": 12.3,
+        "currency": "EUR"
+      },
+      "transaction": {
+        "id": "t/4",
+        "type": "VOID",
+        "amount": "10.00",
+        "currency": "EUR"
+      },
+      "response": {
+        "gatewayCode": "APPROVED"
+      }
+    },
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "order/error",
+    "body": null,
+    "response": {
+      "result": "ERROR",
+      "error": {
+        "cause": "INVALID_REQUEST",
+        "explanation": "fixture-password 0123456789abcdef0123456789abcdef",
+        "field": "order.amount",
+        "validationType": "INVALID"
+      }
+    },
+    "status": 400
+  },
+  {
+    "method": "GET",
+    "path": "order/redirect",
+    "body": null,
+    "response": {},
+    "status": 307
+  },
+  {
+    "method": "GET",
+    "path": "order/bad",
+    "body": null,
+    "response": {},
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "session",
+    "body": {
+      "apiOperation": "INITIATE_CHECKOUT",
+      "interaction": {
+        "operation": "PURCHASE",
+        "merchant": {
+          "name": "Example"
+        },
+        "returnUrl": "https://example.org/return"
+      },
+      "order": {
+        "id": "B",
+        "amount": "14900",
+        "currency": "HUF"
+      }
+    },
+    "response": {
+      "result": "SUCCESS",
+      "session": {
+        "id": "HUF-SESSION"
+      },
+      "checkoutMode": "WEBSITE",
+      "successIndicator": "stored"
+    },
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "order/envelope",
+    "body": null,
+    "response": {
+      "result": "ERROR",
+      "error": {
+        "cause": "SERVER_FAILED",
+        "explanation": "Unavailable"
+      }
+    },
+    "status": 200
+  }
+]

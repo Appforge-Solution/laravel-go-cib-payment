@@ -18,6 +18,8 @@ func New() laravel.Package { return provider{} }
 
 // From resolves the singleton from the Laravel application context.
 func From(ctx context.Context) *cib.Client { return laravel.ServicesOf[*cib.Client](ctx) }
+
+// Register loads merchant settings and binds the shared CIB client to Laravel.
 func (provider) Register(app *laravel.Registrar) error {
 	env := app.Env()
 	load := func(p string) cib.Account {

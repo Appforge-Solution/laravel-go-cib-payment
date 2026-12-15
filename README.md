@@ -1,7 +1,8 @@
 # CIB Bank PayNow payment gateway for Go and Laravel Go
 
 [![CI](https://github.com/Appforge-Solution/laravel-go-cib-payment/actions/workflows/ci.yml/badge.svg)](https://github.com/Appforge-Solution/laravel-go-cib-payment/actions/workflows/ci.yml)
-![Runtime](https://img.shields.io/badge/Go-1.27+-00ADD8)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Appforge-Solution/laravel-go-cib-payment.svg)](https://pkg.go.dev/github.com/Appforge-Solution/laravel-go-cib-payment)
+[![Go 1.27+](https://img.shields.io/badge/Go-1.27%2B-00ADD8.svg)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Accept Hungarian online payments through CIB PayNow Hosted Checkout. This independent SDK uses Mastercard Payment Gateway Services (MPGS) REST v100 to initiate purchases or authorizations, retrieve orders and transactions, capture funds, refund payments and void eligible transactions. Card details stay on the hosted payment page.

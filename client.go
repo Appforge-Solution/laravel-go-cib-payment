@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
+// DefaultBaseURL is the CIB PayNow gateway origin used when Config.BaseURL is empty.
 const DefaultBaseURL = "https://cibpaynow.gateway.mastercard.com"
+
+// DefaultVersion is the REST API version used when Config.Version is zero.
 const DefaultVersion = 100
 
 // Account holds server-only credentials. NewAccount keeps them out of formatted and JSON output.
@@ -27,10 +30,12 @@ type Account struct {
 	credentials func() (string, string)
 }
 
+// NewAccount pairs a merchant ID and API password with an optional webhook secret.
 func NewAccount(id, password, webhookSecret string) Account {
 	return Account{MerchantID: id, credentials: func() (string, string) { return password, webhookSecret }}
 }
 
+// Config selects merchant accounts, currency routing and the gateway endpoint.
 type Config struct {
 	Default  Account
 	Accounts map[string]Account
@@ -40,6 +45,7 @@ type Config struct {
 	Version          int
 }
 
+// Client performs PayNow operations for a selected merchant account.
 type Client struct {
 	accounts   map[string]Account
 	currencies map[string]string
@@ -49,8 +55,13 @@ type Client struct {
 	http       *http.Client
 }
 
+// ErrInvalid indicates invalid merchant configuration or payment parameters.
 var ErrInvalid = errors.New("cib: invalid payment parameters")
+
+// ErrResponse indicates a malformed or inconsistent gateway response.
 var ErrResponse = errors.New("cib: invalid gateway response")
+
+// ErrTransport indicates an HTTP transport failure. Reconcile writes before retrying.
 var ErrTransport = errors.New("cib: transport failure; reconcile before retrying")
 
 func validID(s string) bool { return strings.TrimSpace(s) != "" && s != "." && s != ".." }
@@ -136,13 +147,16 @@ func (c *Client) IsSandbox() bool {
 	return c.current.Sandbox || strings.HasPrefix(c.current.MerchantID, "TEST")
 }
 
+// CheckoutScriptURL returns the Hosted Checkout script URL on the configured gateway.
 func (c *Client) CheckoutScriptURL() string { return c.base + "/static/checkout/checkout.min.js" }
 
+// GatewayError describes an HTTP or API rejection and any field validation details.
 type GatewayError struct {
 	Status                                    int
 	Cause, Explanation, Field, ValidationType string
 }
 
+// Error formats the HTTP status, cause and explanation reported by the gateway.
 func (e *GatewayError) Error() string {
 	return fmt.Sprintf("cib: HTTP %d %s %s", e.Status, e.Cause, e.Explanation)
 }

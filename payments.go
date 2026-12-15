@@ -12,10 +12,13 @@ import (
 	"strings"
 )
 
+// Operation determines how Hosted Checkout handles the payment.
 type Operation string
 
 const (
-	Purchase  Operation = "PURCHASE"
+	// Purchase authorizes and captures funds in one step.
+	Purchase Operation = "PURCHASE"
+	// Authorize reserves funds for later capture.
 	Authorize Operation = "AUTHORIZE"
 )
 
@@ -36,12 +39,15 @@ type Checkout struct {
 	Reference    string
 }
 
+// Session holds the checkout parameters. Store SuccessIndicator server-side for [VerifyReturn].
 type Session struct{ SessionID, SessionVersion, SuccessIndicator, CheckoutMode, CheckoutScriptURL string }
 
+// String formats the session ID and redacts the success indicator.
 func (s Session) String() string {
 	return "Session{SessionID:" + s.SessionID + ", SuccessIndicator:[redacted]}"
 }
 
+// GoString redacts the success indicator in Go-syntax output.
 func (s Session) GoString() string { return s.String() }
 
 // InitiateCheckout starts a hosted session. The default operation is Purchase.
@@ -96,19 +102,29 @@ func VerifyReturn(stored, resultIndicator string) bool {
 	return stored != "" && subtle.ConstantTimeCompare([]byte(stored), []byte(resultIndicator)) == 1
 }
 
+// Status describes the gateway's current order state.
 type Status string
 
 const (
-	Captured          Status = "CAPTURED"
-	Authorized        Status = "AUTHORIZED"
+	// Captured means the full payment was captured.
+	Captured Status = "CAPTURED"
+	// Authorized means funds were reserved for capture.
+	Authorized Status = "AUTHORIZED"
+	// PartiallyCaptured means only part of the authorization was captured.
 	PartiallyCaptured Status = "PARTIALLY_CAPTURED"
-	Refunded          Status = "REFUNDED"
+	// Refunded means the full captured amount was refunded.
+	Refunded Status = "REFUNDED"
+	// PartiallyRefunded means part of the captured amount was refunded.
 	PartiallyRefunded Status = "PARTIALLY_REFUNDED"
-	Cancelled         Status = "CANCELLED"
-	Failed            Status = "FAILED"
-	Initiated         Status = "INITIATED"
+	// Cancelled means the order was cancelled.
+	Cancelled Status = "CANCELLED"
+	// Failed means the gateway reported an unsuccessful order.
+	Failed Status = "FAILED"
+	// Initiated means payment was initiated.
+	Initiated Status = "INITIATED"
 )
 
+// Order contains the order state, monetary totals and transaction history.
 type Order struct {
 	ID                    string
 	Status                Status
@@ -120,11 +136,13 @@ type Order struct {
 	Transactions          []TransactionResult `json:"transaction"`
 }
 
+// Transaction identifies one operation, its amount and any targeted transaction.
 type Transaction struct {
 	ID, Type, Currency, Reference, TargetTransactionID string
 	Amount                                             json.Number
 }
 
+// TransactionResult pairs the gateway outcome with the transaction and order details.
 type TransactionResult struct {
 	Result      string
 	Order       Order
@@ -151,6 +169,7 @@ func validOrderAmounts(o Order) bool {
 	return true
 }
 
+// RetrieveOrder fetches an order by merchant order ID for reconciliation.
 func (c *Client) RetrieveOrder(ctx context.Context, id string) (Order, error) {
 	var out Order
 	err := c.request(ctx, "GET", []string{"order", id}, nil, &out)
@@ -182,6 +201,7 @@ func (c *Client) transact(ctx context.Context, id, tx, op string, fields map[str
 	return out, nil
 }
 
+// RetrieveTransaction looks up transaction tx within order id.
 func (c *Client) RetrieveTransaction(ctx context.Context, id, tx string) (TransactionResult, error) {
 	return c.transact(ctx, id, tx, "", nil)
 }
@@ -228,6 +248,7 @@ func (c *Client) Void(ctx context.Context, id, tx, target string) (TransactionRe
 	return c.transact(ctx, id, tx, "VOID", map[string]string{"targetTransactionId": target})
 }
 
+// Notification combines a verified transaction event with its delivery ID and attempt number.
 type Notification struct {
 	NotificationID string
 	Attempt        int
@@ -235,6 +256,8 @@ type Notification struct {
 }
 
 var secretPattern = regexp.MustCompile("^[!-~]{32}$")
+
+// ErrWebhook indicates a failed notification secret check or invalid delivery data.
 var ErrWebhook = errors.New("cib: invalid webhook")
 
 // VerifyWebhook checks the secret before parsing the event. Deduplicate deliveries in your database.

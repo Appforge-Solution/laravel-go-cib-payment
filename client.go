@@ -9,9 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
-	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -212,29 +213,47 @@ func (c *Client) request(ctx context.Context, method string, path []string, payl
 	return nil
 }
 
-var decimalPattern = regexp.MustCompile("^[0-9]+([.][0-9]{1,2})?$")
-
 func supported(code string) bool { return code == "HUF" || code == "EUR" || code == "USD" }
 
-// FormatAmount accepts positive major-unit decimal strings, never floating point.
-func FormatAmount(value, code string) (string, error) {
-	if !supported(code) || !decimalPattern.MatchString(value) {
+// maxExactFloat is 2^53, the largest magnitude at which float64 holds every integer exactly.
+const maxExactFloat = 1 << 53
+
+// minorUnits converts a finite, non-negative major-unit value to exact minor units.
+// The value must be a whole number of minor units: either the nearest float64 to
+// that decimal (e.g. 19.95) or within 1e-6 of it after scaling (e.g. 0.1+0.2).
+func minorUnits(value, scale float64) (int64, bool) {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return 0, false
+	}
+	scaled := value * scale
+	rounded := math.Round(scaled)
+	if math.Abs(scaled-rounded) > 1e-6 && rounded/scale != value {
+		return 0, false
+	}
+	if rounded > maxExactFloat {
+		return 0, false
+	}
+	return int64(rounded), true
+}
+
+// FormatAmount converts a positive major-unit amount to the canonical MPGS decimal string.
+// HUF accepts whole forints up to 1e12 ("14900"). EUR and USD accept at most two
+// decimals below 1e11 ("12.30"). NaN, infinities, zero, negative values and excess
+// precision such as 1.001 are rejected, so floating-point noise never reaches the gateway.
+func FormatAmount(amount float64, currency string) (string, error) {
+	if !supported(currency) {
 		return "", ErrInvalid
 	}
-	whole, frac, _ := strings.Cut(value, ".")
-	whole = strings.TrimLeft(whole, "0")
-	if whole == "" {
-		whole = "0"
-	}
-	frac = (frac + "00")[:2]
-	if (whole == "0" && frac == "00") || (code != "HUF" && len(whole) > 11) {
-		return "", ErrInvalid
-	}
-	if code == "HUF" {
-		if frac != "00" || len(whole) > 13 || (len(whole) == 13 && whole != "1000000000000") {
+	if currency == "HUF" {
+		units, ok := minorUnits(amount, 1)
+		if !ok || units < 1 || units > 1_000_000_000_000 {
 			return "", ErrInvalid
 		}
-		return whole, nil
+		return strconv.FormatInt(units, 10), nil
 	}
-	return whole + "." + frac, nil
+	units, ok := minorUnits(amount, 100)
+	if !ok || units < 1 || units >= 10_000_000_000_000 {
+		return "", ErrInvalid
+	}
+	return fmt.Sprintf("%d.%02d", units/100, units%100), nil
 }

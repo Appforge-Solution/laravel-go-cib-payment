@@ -18,6 +18,35 @@ go get github.com/Appforge-Solution/laravel-go-cib-payment
 
 Set `CIB_MERCHANT_ID` and `CIB_API_PASSWORD` in your server environment. For webhook verification set `CIB_WEBHOOK_SECRET` to the 32-character notification secret configured in Merchant Administration. Start with a CIB-issued `TEST` merchant.
 
+### Laravel Go
+
+Register `laravelcib.New()` with your application's other packages. The provider reads the environment above and binds one immutable client. Resolve it from any Laravel request or job context.
+
+```go
+import (
+    laravel "go.laravel.com"
+
+    cib "github.com/Appforge-Solution/laravel-go-cib-payment"
+    "github.com/Appforge-Solution/laravel-go-cib-payment/laravelcib"
+)
+
+// During application setup
+app, err := laravel.New(laravel.Options{
+    Packages: []laravel.Package{laravelcib.New()},
+})
+if err != nil { return err }
+
+// In a handler or job with a Laravel context
+session, err := laravelcib.From(ctx).InitiateCheckout(ctx, cib.Checkout{
+    OrderID: "order-42", Amount: 14900, Currency: "HUF",
+    MerchantName: "Example", ReturnURL: "https://example.org/payments/return",
+})
+```
+
+### Standalone Go
+
+Construct the client once and reuse it across requests.
+
 ```go
 package payments
 
@@ -38,11 +67,17 @@ func Start(ctx context.Context) (cib.Session, error) {
         return cib.Session{}, err
     }
     return client.InitiateCheckout(ctx, cib.Checkout{
-        OrderID: "order-42", Amount: "14900", Currency: "HUF",
+        OrderID: "order-42", Amount: 19.95, Currency: "EUR",
         MerchantName: "Example", ReturnURL: "https://example.org/payments/return",
     })
 }
 ```
+
+### Amounts
+
+Pass amounts as plain numbers in major units: `14900` for HUF, `19.95` for EUR or USD. Both integer and decimal literals work without casts. The SDK converts every amount to an exact decimal string before sending (`"14900"`, `"19.95"`, `"12.30"`) and rejects anything that is not a clean currency value: `NaN`, infinities, zero, negatives, fractional forints such as `14900.5` and excess precision such as `1.001`. Use `cib.FormatAmount(19.95, "EUR")` to preview the wire value.
+
+### Browser checkout
 
 Use a unique order ID for each payment attempt. Store the success indicator, order ID, account, currency and expected amount on the server. Pass the session ID to the browser using your framework's safe JSON encoder. Load the script from the SDK's checkout URL helper.
 
@@ -58,9 +93,7 @@ Use a unique order ID for each payment attempt. Store the success indicator, ord
 
 Call `openCheckout(id)` from your checkout action. Keep the success indicator and credentials out of page source.
 
-## Framework integration
-
-Import `github.com/Appforge-Solution/laravel-go-cib-payment/laravelcib` and register `laravelcib.New()` in `laravel.Options{Packages: []laravel.Package{laravelcib.New()}}`. Resolve the singleton via `client := laravelcib.From(ctx)`.
+### Returns and webhooks
 
 ```go
 eur, err := client.ForCurrency("EUR")
@@ -96,17 +129,20 @@ These are independent calls. Choose the operation for the current payment state.
 order, err := client.RetrieveOrder(ctx, "order-42")
 tx, err := client.RetrieveTransaction(ctx, "order-42", "auth-1")
 capture, err := client.Capture(ctx, "order-42", "cap-1", cib.Payment{
-    Amount: "14900", Currency: "HUF", Reference: "invoice-42",
+    Amount: 14900, Currency: "HUF", Reference: "invoice-42",
 })
 refund, err := client.Refund(ctx, "order-42", "ref-1", cib.Payment{
-    Amount: "900", Currency: "HUF", Reference: "return-42",
+    Amount: 900, Currency: "HUF", Reference: "return-42",
 }, "cap-1")
+eurRefund, err := eur.Refund(ctx, "order-43", "ref-2", cib.Payment{
+    Amount: 9.95, Currency: "EUR",
+}, "")
 voided, err := client.Void(ctx, "order-42", "void-1", "auth-1")
 ```
 
 Pass `Operation: cib.Authorize` to authorize first. Pass an empty refund target for gateway selection. Use `errors.As` with `*cib.GatewayError` for `Status`, `Cause`, `Explanation`, `Field` and `ValidationType`. Order status is a string-backed `cib.Status`. Read `json.Number` values with `.String()`.
 
-Pass positive major-unit amounts as decimal strings. HUF uses whole forints. EUR and USD use two decimal places. Scientific notation, negative values and excess precision are rejected. Compare monetary values with exact decimal arithmetic.
+Request amounts are positive `float64` major units. HUF uses whole forints up to 1,000,000,000,000. EUR and USD allow at most two decimals. Response amounts stay exact `json.Number` strings; compare them with exact decimal arithmetic.
 
 ## Reconciliation and webhook delivery
 

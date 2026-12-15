@@ -19,9 +19,11 @@ const (
 	Authorize Operation = "AUTHORIZE"
 )
 
+// Checkout describes a Hosted Checkout session. Amount is in major units:
+// whole forints for HUF (14900) or at most two decimals for EUR and USD (19.95).
 type Checkout struct {
 	OrderID      string
-	Amount       string
+	Amount       float64
 	Currency     string
 	MerchantName string
 	ReturnURL    string
@@ -184,7 +186,11 @@ func (c *Client) RetrieveTransaction(ctx context.Context, id, tx string) (Transa
 	return c.transact(ctx, id, tx, "", nil)
 }
 
-type Payment struct{ Amount, Currency, Reference string }
+// Payment is a capture or refund amount in major units, e.g. 14900 HUF or 9.95 EUR.
+type Payment struct {
+	Amount              float64
+	Currency, Reference string
+}
 
 func (c *Client) pay(ctx context.Context, id, tx, op string, p Payment, target string) (TransactionResult, error) {
 	amount, e := FormatAmount(p.Amount, p.Currency)

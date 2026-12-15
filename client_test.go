@@ -6,6 +6,7 @@ import (
 	"fmt"
 	cib "github.com/Appforge-Solution/laravel-go-cib-payment"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,7 +78,7 @@ func TestGateway(t *testing.T) {
 		}
 	}
 	ctx := t.Context()
-	session, e := c.InitiateCheckout(ctx, cib.Checkout{OrderID: "A/B", Amount: "12.3", Currency: "EUR", Operation: cib.Authorize, MerchantName: "Example", MerchantURL: "https://example.org", ReturnURL: "https://example.org/return", CancelURL: "https://example.org/cancel", TimeoutURL: "https://example.org/timeout", Locale: "hu_HU", Description: "Order", Reference: "r"})
+	session, e := c.InitiateCheckout(ctx, cib.Checkout{OrderID: "A/B", Amount: 12.3, Currency: "EUR", Operation: cib.Authorize, MerchantName: "Example", MerchantURL: "https://example.org", ReturnURL: "https://example.org/return", CancelURL: "https://example.org/cancel", TimeoutURL: "https://example.org/timeout", Locale: "hu_HU", Description: "Order", Reference: "r"})
 	if e != nil || session.SessionID != "S" || session.SessionVersion != "v" || session.CheckoutMode != "WEBSITE" || session.CheckoutScriptURL != server.URL+"/proxy/static/checkout/checkout.min.js" || !cib.VerifyReturn(session.SuccessIndicator, "expected") {
 		t.Fatal(e)
 	}
@@ -89,7 +90,7 @@ func TestGateway(t *testing.T) {
 	if e != nil || tr.Response.GatewayCode != "APPROVED" {
 		t.Fatal(e)
 	}
-	p := cib.Payment{Amount: "10", Currency: "EUR", Reference: "r"}
+	p := cib.Payment{Amount: 10, Currency: "EUR", Reference: "r"}
 	if _, e = c.Capture(ctx, "A/B", "t/2", p); e != nil {
 		t.Fatal(e)
 	}
@@ -114,7 +115,7 @@ func TestGateway(t *testing.T) {
 		t.Fatal(e)
 	}
 	purchase, e := c.InitiateCheckout(ctx, cib.Checkout{
-		OrderID: "B", Amount: "14900.00", Currency: "HUF",
+		OrderID: "B", Amount: 14900, Currency: "HUF",
 		MerchantName: "Example", ReturnURL: "https://example.org/return",
 	})
 	if e != nil || purchase.SessionID != "HUF-SESSION" || purchase.SessionVersion != "" {
@@ -170,15 +171,53 @@ func TestVerification(t *testing.T) {
 }
 
 func TestAmounts(t *testing.T) {
-	for _, s := range []string{"0", "-1", "1.1", "1e3", "1,5", " 1", "1.", "1.000", "1000000000001"} {
-		if _, e := cib.FormatAmount(s, "HUF"); e == nil {
-			t.Error(s)
+	invalid := []struct {
+		amount   float64
+		currency string
+	}{
+		{0, "HUF"}, {-1, "HUF"}, {1.1, "HUF"}, {14900.5, "HUF"}, {1_000_000_000_001, "HUF"},
+		{math.NaN(), "HUF"}, {math.Inf(1), "EUR"}, {math.Inf(-1), "USD"}, {math.Copysign(0, -1), "EUR"},
+		{0, "EUR"}, {-0.01, "EUR"}, {1.001, "EUR"}, {0.005, "USD"}, {1.005, "USD"}, {100_000_000_000, "EUR"},
+		{10, "GBP"}, {10, "huf"},
+	}
+	for _, c := range invalid {
+		if s, e := cib.FormatAmount(c.amount, c.currency); !errors.Is(e, cib.ErrInvalid) {
+			t.Errorf("%v %s accepted as %q", c.amount, c.currency, s)
 		}
 	}
-	if s, e := cib.FormatAmount("001.00", "HUF"); e != nil || s != "1" {
-		t.Fatal(s, e)
+	valid := []struct {
+		amount         float64
+		currency, want string
+	}{
+		{14900, "HUF", "14900"}, {1, "HUF", "1"}, {1_000_000_000_000, "HUF", "1000000000000"},
+		{19.95, "EUR", "19.95"}, {12.3, "EUR", "12.30"}, {12.70, "EUR", "12.70"}, {10, "EUR", "10.00"},
+		{0.1, "USD", "0.10"}, {0.01, "USD", "0.01"}, {0.1 + 0.2, "EUR", "0.30"}, {3 * 6.65, "EUR", "19.95"},
+		{99_999_999_999.99, "EUR", "99999999999.99"}, {1.15, "USD", "1.15"},
 	}
-	if s, e := cib.FormatAmount("0.1", "USD"); e != nil || s != "0.10" {
-		t.Fatal(s, e)
+	for _, c := range valid {
+		if s, e := cib.FormatAmount(c.amount, c.currency); e != nil || s != c.want {
+			t.Errorf("%v %s: got %q, %v; want %q", c.amount, c.currency, s, e, c.want)
+		}
+	}
+}
+
+func TestInvalidAmountNeverSent(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("request sent for invalid amount")
+	}))
+	defer server.Close()
+	c, err := cib.New(cib.Config{Default: cib.NewAccount("TESTm", "p", secret), BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, e := c.InitiateCheckout(ctx, cib.Checkout{OrderID: "o", Amount: 1.001, Currency: "EUR", MerchantName: "Example", ReturnURL: "https://example.org/return"}); !errors.Is(e, cib.ErrInvalid) {
+		t.Fatal(e)
+	}
+	if _, e := c.Capture(ctx, "o", "t", cib.Payment{Amount: 14900.5, Currency: "HUF"}); !errors.Is(e, cib.ErrInvalid) {
+		t.Fatal(e)
+	}
+	if _, e := c.Refund(ctx, "o", "t", cib.Payment{Amount: math.NaN(), Currency: "EUR"}, ""); !errors.Is(e, cib.ErrInvalid) {
+		t.Fatal(e)
 	}
 }

@@ -3,7 +3,8 @@
 > github.com/Appforge-Solution/laravel-go-cib-payment provides CIB PayNow Hosted Checkout and MPGS REST v100. Go 1.27+. The core uses only the standard library. The optional `laravelcib` package imports `go.laravel.com v0.3.0`.
 
 ## Integration
-- [Quickstart](https://github.com/Appforge-Solution/laravel-go-cib-payment#quickstart)
+- [Quickstart](https://github.com/Appforge-Solution/laravel-go-cib-payment#quickstart) — Laravel Go first: register `laravelcib.New()` in `laravel.Options.Packages`, resolve `laravelcib.From(ctx)`; standalone `cib.New(cib.Config{...})`
+- Amounts — plain `float64` major units: `cib.Checkout{Amount: 14900, Currency: "HUF"}`, `cib.Payment{Amount: 19.95, Currency: "EUR"}`. `cib.FormatAmount(12.3, "EUR")` returns `"12.30"`. NaN, infinities, zero, negatives, fractional HUF and excess precision (`1.001`) return `cib.ErrInvalid`
 - [Client operations](https://github.com/Appforge-Solution/laravel-go-cib-payment/blob/main/payments.go) — `InitiateCheckout`, `cib.VerifyReturn`, `VerifyWebhook`, `RetrieveOrder`, `RetrieveTransaction`, `Capture`, `Refund`, `Void`
 - [HTTP examples](https://github.com/Appforge-Solution/laravel-go-cib-payment/blob/main/testdata/gateway.json)
 - [Merchant configuration](https://github.com/Appforge-Solution/laravel-go-cib-payment#accounts-and-gateway-settings) — select `ForAccount()` or `ForCurrency()`
